@@ -1,7 +1,7 @@
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 from collections.abc import AsyncGenerator
 
-DB_URL="sqlite:///./blog.db"
+DB_URL="sqlite+aiosqlite:///./blog.db"
 
 engine = create_async_engine(
     DB_URL,
