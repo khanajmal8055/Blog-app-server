@@ -1,6 +1,24 @@
-def main():
-    print("Hello from blog-app-server!")
+from fastapi import FastAPI
+from contextlib import asynccontextmanager
+
+from app.db.session import engine
 
 
-if __name__ == "__main__":
-    main()
+@asynccontextmanager
+async def lifespan(app:FastAPI):
+    yield
+    await engine.dispose()
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(
+        lifespan=lifespan
+    )
+    return app
+
+
+app = create_app()
+
+
+
+
