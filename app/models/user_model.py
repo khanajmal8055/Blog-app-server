@@ -1,4 +1,4 @@
-from sqlalchemy import Integer, String
+from sqlalchemy import Integer, String, Boolean
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.post_model import Post
 from app.db.base import Base
@@ -10,15 +10,16 @@ class User(Base):
     username: Mapped[str] = mapped_column(String, unique=True, nullable=False)
     email: Mapped[str] = mapped_column(String, unique=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String, unique=True, index=True, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     image_file: Mapped[str | None] = mapped_column(
         String(200),
         nullable=True,
         default=None
     )
 
-    posts: Mapped[list[Post]] = relationship(
+    posts: Mapped[list['Post']] = relationship(
         back_populates='author',
-        cascade="all delete-orphan"
+        cascade="all, delete-orphan"
     )
 
     @property

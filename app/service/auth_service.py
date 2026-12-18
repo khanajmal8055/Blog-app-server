@@ -22,7 +22,7 @@ class AuthService:
         self.users = UserRepository(session)
 
     async def register(self, email: str, username: str, password: str) -> User:
-        existing = self.users.get_by_email(email)
+        existing = await self.users.get_by_email(email)
         if existing is not None:
             raise EmailAlreadyExistsError("A user with this email is already existed")
 

@@ -1,7 +1,7 @@
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 from collections.abc import AsyncGenerator
 
-DB_URL="sqlite+aiosqlite:///./blog.db"
+DB_URL= "sqlite+aiosqlite:///./blog.db"
 
 engine = create_async_engine(
     DB_URL,
@@ -13,7 +13,7 @@ AsyncSessionLocal = async_sessionmaker(bind=engine, class_=AsyncSession, autoflu
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
-    async with AsyncSessionLocal as session:
+    async with AsyncSessionLocal() as session:
         try:
             yield session
         finally:

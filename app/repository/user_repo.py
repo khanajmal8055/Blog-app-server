@@ -32,7 +32,7 @@ class UserRepository:
         user = User(
             email = self.normalize_email(email),
             username = username,
-            hashed_password= hashed_password
+            password_hash= hashed_password
         )
 
         self.session.add(user)
