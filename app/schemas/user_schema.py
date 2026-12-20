@@ -17,6 +17,7 @@ class UserPublic(BaseModel):
     username: str
     image_file: str | None
     image_path: str
+    is_active: bool
 
 
 class UserPrivate(UserPublic):

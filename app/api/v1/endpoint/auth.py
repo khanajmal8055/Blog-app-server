@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status, HTTPException
+from fastapi import APIRouter, Depends, status, HTTPException, Path
 from typing import Annotated
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,7 +8,7 @@ from app.repository.user_repo import UserRepository
 from app.schemas.auth_schema import Token
 from app.service.auth_service import AuthService, EmailAlreadyExistsError, UsernameAlreadyExisted, \
     InvalidCredentialsError
-from app.schemas.user_schema import UserCreate, UserPrivate
+from app.schemas.user_schema import UserCreate, UserPrivate, UserPublic
 from app.db.session import get_db
 
 db_dependency = Annotated[AsyncSession, Depends(get_db)]
@@ -72,5 +72,20 @@ async def login_user(form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
 @router.get("/me", status_code=status.HTTP_200_OK, response_model=UserPrivate)
 async def read_current_user(current_user: Annotated[User, Depends(get_current_user)]) -> User:
     return current_user
+
+
+@router.get("/user{user_id}", status_code=status.HTTP_200_OK, response_model=UserPublic)
+async def get_user_by_id(db: db_dependency, user_id: int = Path(gt=0)) -> User:
+    service = UserRepository(db)
+
+    user = await service.get_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User Account is inactive")
+
+    return user
+
 
 
