@@ -1,14 +1,50 @@
 from fastapi import APIRouter, Depends, status, HTTPException
 from typing import Annotated
-
+from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.service.auth_service import AuthService, EmailAlreadyExistsError, UsernameAlreadyExisted
+from app.core.security import oauth_scheme, verify_access_token
+from app.models.user_model import User
+from app.repository.user_repo import UserRepository
+from app.schemas.auth_schema import Token
+from app.service.auth_service import AuthService, EmailAlreadyExistsError, UsernameAlreadyExisted, \
+    InvalidCredentialsError
 from app.schemas.user_schema import UserCreate, UserPrivate
 from app.db.session import get_db
 
 db_dependency = Annotated[AsyncSession, Depends(get_db)]
 
 router = APIRouter()
+
+
+async def get_current_user(token: Annotated[str, Depends(oauth_scheme)], db: db_dependency):
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+    user_id = verify_access_token(token)
+    if not user_id:
+        raise credentials_exception
+
+    try:
+        user_id_int = int(user_id)
+    except (TypeError, ValueError):
+        raise credentials_exception
+
+    user = await UserRepository(db).get_by_id(user_id_int)
+
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found",
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+
+    if not user.is_active:
+        raise credentials_exception
+
+    return user
 
 
 @router.post("/register", status_code= status.HTTP_201_CREATED, response_model=UserPrivate)
@@ -21,7 +57,20 @@ async def register_new_user(user: UserCreate, db: db_dependency):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
 
+@router.post("/token", status_code=status.HTTP_200_OK, response_model=Token)
+async def login_user(form_data: Annotated[OAuth2PasswordRequestForm, Depends()], db: db_dependency):
+    service = AuthService(db)
+    try:
+        access_token = await service.authenticate_user(form_data.username, form_data.password)
+
+    except InvalidCredentialsError as exc:
+        raise HTTPException(status_code=401, detail=str(exc), headers={"WWW-Authenticate": "bearer"}) from exc
+
+    return Token(access_token=access_token, token_type="bearer")
 
 
+@router.get("/me", status_code=status.HTTP_200_OK, response_model=UserPrivate)
+async def read_current_user(current_user: Annotated[User, Depends(get_current_user)]) -> User:
+    return current_user
 
 

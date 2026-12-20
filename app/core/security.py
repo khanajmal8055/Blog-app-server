@@ -31,19 +31,19 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
 
     encoded_jwt = jwt.encode(
         to_encode,
-        setting.secret_key.get_secret_value(),
+        setting.secret_key,
         algorithm=setting.algorithm
     )
 
     return encoded_jwt
 
 
-def verify_jwt(token: str) -> str | None:
+def verify_access_token(token: str) -> str | None:
     setting = get_settings()
     try:
         payload = jwt.decode(
             token,
-            setting.secret_key.get_secret_value(),
+            setting.secret_key,
             algorithms=[setting.algorithm],
             options={"require": ["exp", "sub"]},
 
