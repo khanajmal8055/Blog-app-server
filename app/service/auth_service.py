@@ -12,6 +12,10 @@ class EmailAlreadyExistsError(Exception):
     """Raised when registering with an email that is already in use."""
 
 
+class UsernameAlreadyExisted(Exception):
+    """Raised when registering with an username that is already in use."""
+
+
 class InvalidCredentialsError(Exception):
     """Raised when login credentials are invalid or the account is inactive."""
 
@@ -22,9 +26,13 @@ class AuthService:
         self.users = UserRepository(session)
 
     async def register(self, email: str, username: str, password: str) -> User:
-        existing = await self.users.get_by_email(email)
-        if existing is not None:
+        existing_email = await self.users.get_by_email(email)
+        existing_username = await self.users.get_by_username(username)
+        if existing_email is not None :
             raise EmailAlreadyExistsError("A user with this email is already existed")
+
+        if existing_username is not None:
+            raise UsernameAlreadyExisted("A user with this username is already existed")
 
         password_hash = hash_password(password)
         user = await self.users.create(email, username, password_hash)
