@@ -88,4 +88,18 @@ async def get_user_by_id(db: db_dependency, user_id: int = Path(gt=0)) -> User:
     return user
 
 
+@router.delete("/delete/me", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_me(current_user: Annotated[User, Depends(get_current_user)], db: db_dependency):
+    service = UserRepository(db)
+
+    user = await service.get_by_id(current_user.id)
+
+    if not user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='You are not authorized to delete a user')
+
+    await db.delete(user)
+    await db.commit()
+
+
+
 
