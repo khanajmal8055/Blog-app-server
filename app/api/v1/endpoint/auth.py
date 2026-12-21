@@ -4,8 +4,10 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import oauth_scheme, verify_access_token
 from app.models.user_model import User
+from app.repository.post_repo import PostRepository
 from app.repository.user_repo import UserRepository
 from app.schemas.auth_schema import Token
+from app.schemas.post_schema import PostResponse
 from app.service.auth_service import AuthService, EmailAlreadyExistsError, UsernameAlreadyExisted, \
     InvalidCredentialsError
 from app.schemas.user_schema import UserCreate, UserPrivate, UserPublic, UserUpdate
@@ -89,6 +91,21 @@ async def get_user_by_id(db: db_dependency, user_id: int = Path(gt=0)) -> User:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User Account is inactive")
 
     return user
+
+
+@router.get("/post/{user_id}", status_code=status.HTTP_200_OK, response_model=list[PostResponse])
+async def get_user_posts(user_id: int , db: db_dependency):
+    post_service = PostRepository(db)
+    user_service = UserRepository(db)
+
+    user = await user_service.get_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    posts = await post_service.get_posts_by_user_id(user_id)
+
+    return posts
+
 
 
 @router.put("/update", status_code=status.HTTP_200_OK, response_model=UserPrivate)
