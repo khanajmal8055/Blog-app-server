@@ -8,7 +8,7 @@ from app.repository.user_repo import UserRepository
 from app.schemas.auth_schema import Token
 from app.service.auth_service import AuthService, EmailAlreadyExistsError, UsernameAlreadyExisted, \
     InvalidCredentialsError
-from app.schemas.user_schema import UserCreate, UserPrivate, UserPublic
+from app.schemas.user_schema import UserCreate, UserPrivate, UserPublic, UserUpdate
 from app.db.session import get_db
 
 db_dependency = Annotated[AsyncSession, Depends(get_db)]
@@ -47,6 +47,9 @@ async def get_current_user(token: Annotated[str, Depends(oauth_scheme)], db: db_
     return user
 
 
+CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
 @router.post("/register", status_code= status.HTTP_201_CREATED, response_model=UserPrivate)
 async def register_new_user(user: UserCreate, db: db_dependency):
     service = AuthService(db)
@@ -70,11 +73,11 @@ async def login_user(form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
 
 
 @router.get("/me", status_code=status.HTTP_200_OK, response_model=UserPrivate)
-async def read_current_user(current_user: Annotated[User, Depends(get_current_user)]) -> User:
+async def read_current_user(current_user: CurrentUser) -> User:
     return current_user
 
 
-@router.get("/user{user_id}", status_code=status.HTTP_200_OK, response_model=UserPublic)
+@router.get("/{user_id}", status_code=status.HTTP_200_OK, response_model=UserPublic)
 async def get_user_by_id(db: db_dependency, user_id: int = Path(gt=0)) -> User:
     service = UserRepository(db)
 
@@ -85,6 +88,42 @@ async def get_user_by_id(db: db_dependency, user_id: int = Path(gt=0)) -> User:
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User Account is inactive")
 
+    return user
+
+
+@router.put("/update", status_code=status.HTTP_200_OK, response_model=UserPrivate)
+async def update_user(user_update: UserUpdate, current_user: CurrentUser, db: db_dependency):
+    service = UserRepository(db)
+    user = await service.get_by_id(current_user.id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Not Authorized to update this user')
+
+    if user_update.username is not None:
+        existing_user = await service.get_by_username(user_update.username)
+        if existing_user:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Username already existed"
+            )
+
+    if user_update.email is not None:
+        existing_user = await service.get_by_email(user_update.email)
+        if existing_user:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Email already existed"
+            )
+    if user_update.email is not None:
+        user.email = user_update.email
+
+    if user_update.username is not None:
+        user.username = user_update.username
+
+    if user_update.image_file is not None:
+        user.image_file = user_update.image_file
+
+    await db.commit()
+    await db.refresh(user)
     return user
 
 
